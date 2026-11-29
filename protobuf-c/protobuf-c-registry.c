@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "protobuf-c-registry.h"
+#include "protobuf-c-registry-internal.h"
 
 /* An item of a table: the unqualified name (NUL terminated, in memory that
  * lives as long as the item) and the item. */
@@ -58,9 +59,18 @@ struct ProtobufCRegistryNamespace {
 	Table namespaces, messages, enums, services;
 };
 
+/* Things the registry keeps alive for as long as it lives. */
+typedef struct Adopted Adopted;
+struct Adopted {
+	Adopted *next;			/* the one adopted before this */
+	void *data;
+	void (*destroy)(void *data);
+};
+
 struct ProtobufCRegistry {
 	ProtobufCAllocator *allocator;
 	ProtobufCRegistryNamespace *root;
+	Adopted *adopted;
 	char error[256];
 };
 
@@ -237,7 +247,34 @@ protobuf_c_registry_free(ProtobufCRegistry *r)
 	a = r->allocator;
 	if (r->root != NULL)
 		namespace_free(r, r->root);
+	while (r->adopted != NULL) {
+		Adopted *ad = r->adopted;
+
+		r->adopted = ad->next;
+		ad->destroy(ad->data);
+		a->free(a->allocator_data, ad);
+	}
 	a->free(a->allocator_data, r);
+}
+
+ProtobufCAllocator *
+protobuf_c_registry__allocator(const ProtobufCRegistry *r)
+{
+	return r->allocator;
+}
+
+protobuf_c_boolean
+protobuf_c_registry__adopt(ProtobufCRegistry *r, void *data, void (*destroy)(void *))
+{
+	Adopted *ad = r_alloc(r, sizeof *ad);
+
+	if (ad == NULL)
+		return 0;
+	ad->data = data;
+	ad->destroy = destroy;
+	ad->next = r->adopted;
+	r->adopted = ad;
+	return 1;
 }
 
 /* The child namespace `name` of `parent`, made if need be. */

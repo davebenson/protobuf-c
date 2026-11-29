@@ -41,6 +41,8 @@ global:
         protobuf_c_registry_find_namespace;
         protobuf_c_registry_find_service;
         protobuf_c_registry_free;
+        protobuf_c_registry_parse_proto_string;
+        protobuf_c_registry_result_clear;
         protobuf_c_registry_namespace_find_enum;
         protobuf_c_registry_namespace_find_message;
         protobuf_c_registry_namespace_find_namespace;

@@ -272,6 +272,142 @@ protobuf_c_registry_namespace_foreach_service(const ProtobufCRegistryNamespace *
 					      void *user_data);
 /** @} */
 
+/**
+ * \defgroup registryparse Parsing .proto files into a registry
+ *
+ * protobuf_c_registry_parse_proto_string() reads the text of a .proto file and
+ * makes descriptors for the messages and enums in it, which work like those of
+ * generated code: with them, protobuf_c_message_unpack(), _pack(), _init() and
+ * the JSON reader and writer handle messages that no compiler has seen. A
+ * message of such a type is not a C struct you wrote, so you reach its members
+ * through the descriptor (offsets, types), as for the JSON reader's messages.
+ *
+~~~{.c}
+ProtobufCRegistryResult result;
+
+if (!protobuf_c_registry_parse_proto_string(reg, strlen(text), text, &result))
+        fprintf(stderr, "line %zu, column %zu: %s\n", result.line, result.column,
+                result.message);
+else
+        for (size_t i = 0; i < result.n_messages; i++)
+                puts(result.messages[i]->name);
+protobuf_c_registry_result_clear(&result);
+~~~
+ *
+ * The descriptors are added to the registry only if the whole text is good
+ * (all or nothing); the registry then owns them, and they live as long as it
+ * does. The names the text uses that it does not define are looked up in the
+ * registry, so a text can build on what was added before (this takes the place
+ * of `import`, which is accepted but not followed).
+ *
+ * **Supported**: `syntax = "proto2"` and `"proto3"` (the default is proto2),
+ * `package`, messages (nested too), enums (with `allow_alias`), fields of all
+ * scalar types, enums and messages, with the labels `optional`, `required`,
+ * `repeated`, and `optional` in proto3, `oneof`, `map<K, V>`, the field options
+ * `default`, `packed`, `deprecated` and `json_name`, and `reserved` (names,
+ * numbers and ranges, which are checked). Comments, any layout of white space,
+ * and string escapes are as in protoc.
+ *
+ * **Accepted and ignored**: `import`, `option` statements and the options not
+ * listed above, `extensions` ranges, `extend` blocks, `service` blocks (there
+ * are no descriptors of services, for now) and the enum value and message
+ * options.
+ *
+ * **Not supported** (an error): editions, groups.
+ *
+ * @{
+ */
+
+typedef enum {
+	PROTOBUF_C_REGISTRY_OK = 0,
+	/** The text is not valid .proto syntax. */
+	PROTOBUF_C_REGISTRY_ERROR_SYNTAX,
+	/** Valid, but not supported: an edition, a group. */
+	PROTOBUF_C_REGISTRY_ERROR_UNSUPPORTED,
+	/** A name defined twice in the same scope: types, fields, enum values. */
+	PROTOBUF_C_REGISTRY_ERROR_DUPLICATE,
+	/** A field number out of range (1 to 536870911, not 19000 to 19999),
+	 *  used twice, or reserved. */
+	PROTOBUF_C_REGISTRY_ERROR_FIELD_NUMBER,
+	/** A type name that is defined neither in the text nor in the registry. */
+	PROTOBUF_C_REGISTRY_ERROR_UNRESOLVED,
+	/** An option with a bad value: a default of the wrong type or on a field
+	 *  that cannot have one, `packed` on what cannot be packed. */
+	PROTOBUF_C_REGISTRY_ERROR_OPTION,
+	/** Another rule of the language: the first value of a proto3 enum is not
+	 *  zero, a `required` field in proto3, an empty oneof, a bad map key. */
+	PROTOBUF_C_REGISTRY_ERROR_SEMANTIC,
+	/** The text is good, but a name in it is already used in the registry
+	 *  (by another descriptor); nothing was added. */
+	PROTOBUF_C_REGISTRY_ERROR_CONFLICT,
+	/** Out of memory. */
+	PROTOBUF_C_REGISTRY_ERROR_NOMEM
+} ProtobufCRegistryErrorCode;
+
+/**
+ * What protobuf_c_registry_parse_proto_string() found. It need not be
+ * initialized (the function sets all of it), but must be cleared with
+ * protobuf_c_registry_result_clear() once the function has been called.
+ */
+typedef struct ProtobufCRegistryResult {
+	/** ::PROTOBUF_C_REGISTRY_OK (0) if the function returned true. */
+	ProtobufCRegistryErrorCode code;
+	/** Where the problem is: line and column (both counted from 1, a tab is
+	 *  one column) and the offset of the byte in the text (from 0). All 0
+	 *  if there is no problem. */
+	size_t line, column, byte_offset;
+	/** A description, NUL terminated (cut if very long): "" if there is no
+	 *  problem. */
+	char message[256];
+	/**
+	 * The messages and enums the text defines, nested ones and the entry
+	 * messages of maps included, in the order they are declared (a message
+	 * before those nested in it). They are set whenever the descriptors
+	 * were made complete, which is when the text is good: also when they
+	 * could not be added to the registry (code
+	 * ::PROTOBUF_C_REGISTRY_ERROR_CONFLICT), when they are valid to look at
+	 * but belong to the result, not to the registry, and last until
+	 * protobuf_c_registry_result_clear(). After a syntax or other error
+	 * there are none. When they were added, they last as long as the
+	 * registry.
+	 */
+	size_t n_messages;
+	const ProtobufCMessageDescriptor *const *messages;
+	size_t n_enums;
+	const ProtobufCEnumDescriptor *const *enums;
+
+	/* private */
+	ProtobufCAllocator *allocator_;
+	void *arena_;
+} ProtobufCRegistryResult;
+
+/**
+ * Parse the `str_len` bytes at `str` as a .proto file and, if it is good,
+ * add the messages and enums it defines to `registry` (see above). Returns
+ * true if that worked. If not, it returns false, nothing is added, and
+ * `result` says why (and, if it is a conflict with the registry, what was
+ * parsed). A refused text leaves the registry as it was, except that, if
+ * memory runs out while it is being added, some of its descriptors may be
+ * there (they are then owned by the registry, and stay valid).
+ *
+ * `registry` may be NULL, to check a text: names that it does not define
+ * cannot then be resolved, and the descriptors belong to `result`. `result`
+ * may be NULL if you do not want it.
+ */
+PROTOBUF_C__API
+protobuf_c_boolean
+protobuf_c_registry_parse_proto_string(ProtobufCRegistry *registry,
+				       size_t str_len, const char *str,
+				       ProtobufCRegistryResult *result);
+
+/** Free what `result` holds (not what the registry took over), and make it
+ *  an empty result with code OK. Safe to call twice. */
+PROTOBUF_C__API
+void
+protobuf_c_registry_result_clear(ProtobufCRegistryResult *result);
+
+/** @} */
+
 /** @} */
 
 PROTOBUF_C__END_DECLS

@@ -56,6 +56,8 @@ protobuf_c_libprotobuf_c_la_SOURCES = \
 	protobuf-c/protobuf-c-json-write.c \
 	protobuf-c/protobuf-c-registry.c \
 	protobuf-c/protobuf-c-registry.h \
+	protobuf-c/protobuf-c-registry-internal.h \
+	protobuf-c/protobuf-c-registry-parse.c \
 	protobuf-c/protobuf-c-json-internal.h \
 	protobuf-c/protobuf-c-json.h
 
@@ -430,6 +432,25 @@ EXTRA_DIST += \
 	t/registry/registry.proto \
 	t/registry/registry-top.proto \
 	t/registry/registry-root.proto
+
+# The .proto parser of the registry
+check_PROGRAMS += \
+	t/registry/parse
+TESTS += \
+	t/registry/parse
+t_registry_parse_SOURCES = \
+	t/registry/parse.c \
+	t/registry/parse-proto2.pb-c.c \
+	t/json/json.pb-c.c
+t_registry_parse_CPPFLAGS = $(AM_CPPFLAGS) -DSRCDIR=\"$(abs_srcdir)\"
+t_registry_parse_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/registry/parse-proto2.pb-c.c t/registry/parse-proto2.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/registry/parse-proto2.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/registry/parse-proto2.proto
+BUILT_SOURCES += \
+	t/registry/parse-proto2.pb-c.c t/registry/parse-proto2.pb-c.h
+EXTRA_DIST += \
+	t/registry/parse-proto2.proto
 
 # JSON reader
 check_PROGRAMS += \
