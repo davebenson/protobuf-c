@@ -45,11 +45,16 @@ lib_LTLIBRARIES += \
 
 nobase_include_HEADERS += \
 	protobuf-c/protobuf-c.h \
+	protobuf-c/protobuf-c-json.h \
 	protobuf-c/protobuf-c.proto
 
 protobuf_c_libprotobuf_c_la_SOURCES = \
 	protobuf-c/protobuf-c.c \
-	protobuf-c/protobuf-c.h
+	protobuf-c/protobuf-c.h \
+	protobuf-c/protobuf-c-json.c \
+	protobuf-c/protobuf-c-json-write.c \
+	protobuf-c/protobuf-c-json-internal.h \
+	protobuf-c/protobuf-c-json.h
 
 protobuf_c_libprotobuf_c_la_LDFLAGS = $(AM_LDFLAGS) \
 	-version-info $(LIBPROTOBUF_C_CURRENT):$(LIBPROTOBUF_C_REVISION):$(LIBPROTOBUF_C_AGE) \
@@ -395,6 +400,128 @@ BUILT_SOURCES += \
 EXTRA_DIST += \
 	t/streaming/streaming.proto
 #
+
+# JSON reader
+check_PROGRAMS += \
+	t/json/json
+TESTS += \
+	t/json/json
+t_json_json_SOURCES = \
+	t/json/json.c \
+	t/json/json.pb-c.c \
+	t/json/json-proto2.pb-c.c
+t_json_json_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/json/json.pb-c.c t/json/json.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/json/json.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/json/json.proto
+t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/json/json-proto2.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/json/json-proto2.proto
+BUILT_SOURCES += \
+	t/json/json.pb-c.c t/json/json.pb-c.h \
+	t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h
+EXTRA_DIST += \
+	t/json/json.proto \
+	t/json/json-proto2.proto
+
+# JSON well-known types (needs the .proto files that come with protoc)
+if TEST_JSON_WKT
+check_PROGRAMS += \
+	t/json/json-wkt
+TESTS += \
+	t/json/json-wkt
+t_json_json_wkt_SOURCES = \
+	t/json/json-wkt.c \
+	t/json/json-wkt.pb-c.c \
+	t/json/json.pb-c.c \
+	google/protobuf/any.pb-c.c \
+	google/protobuf/duration.pb-c.c \
+	google/protobuf/empty.pb-c.c \
+	google/protobuf/field_mask.pb-c.c \
+	google/protobuf/struct.pb-c.c \
+	google/protobuf/timestamp.pb-c.c \
+	google/protobuf/wrappers.pb-c.c
+t_json_json_wkt_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/json/json-wkt.pb-c.c t/json/json-wkt.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/json/json-wkt.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/json/json-wkt.proto
+google/protobuf/any.pb-c.c google/protobuf/any.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/any.proto
+google/protobuf/duration.pb-c.c google/protobuf/duration.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/duration.proto
+google/protobuf/empty.pb-c.c google/protobuf/empty.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/empty.proto
+google/protobuf/field_mask.pb-c.c google/protobuf/field_mask.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/field_mask.proto
+google/protobuf/struct.pb-c.c google/protobuf/struct.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/struct.proto
+google/protobuf/timestamp.pb-c.c google/protobuf/timestamp.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/timestamp.proto
+google/protobuf/wrappers.pb-c.c google/protobuf/wrappers.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT)
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) google/protobuf/wrappers.proto
+BUILT_SOURCES += \
+	t/json/json-wkt.pb-c.c t/json/json-wkt.pb-c.h \
+	google/protobuf/any.pb-c.c google/protobuf/any.pb-c.h \
+	google/protobuf/duration.pb-c.c google/protobuf/duration.pb-c.h \
+	google/protobuf/empty.pb-c.c google/protobuf/empty.pb-c.h \
+	google/protobuf/field_mask.pb-c.c google/protobuf/field_mask.pb-c.h \
+	google/protobuf/struct.pb-c.c google/protobuf/struct.pb-c.h \
+	google/protobuf/timestamp.pb-c.c google/protobuf/timestamp.pb-c.h \
+	google/protobuf/wrappers.pb-c.c google/protobuf/wrappers.pb-c.h
+CLEANFILES += \
+	google/protobuf/any.pb-c.c google/protobuf/any.pb-c.h \
+	google/protobuf/duration.pb-c.c google/protobuf/duration.pb-c.h \
+	google/protobuf/empty.pb-c.c google/protobuf/empty.pb-c.h \
+	google/protobuf/field_mask.pb-c.c google/protobuf/field_mask.pb-c.h \
+	google/protobuf/struct.pb-c.c google/protobuf/struct.pb-c.h \
+	google/protobuf/timestamp.pb-c.c google/protobuf/timestamp.pb-c.h \
+	google/protobuf/wrappers.pb-c.c google/protobuf/wrappers.pb-c.h
+endif
+EXTRA_DIST += \
+	t/json/json-wkt.proto
+
+# Editions (requires a protoc that understands "edition = 2023")
+if TEST_EDITIONS
+check_PROGRAMS += \
+	t/editions/editions
+TESTS += \
+	t/editions/editions
+t_editions_editions_SOURCES = \
+	t/editions/editions.c \
+	t/editions/editions.pb-c.c \
+	t/editions/editions-implicit.pb-c.c \
+	t/editions/utf8-proto3.pb-c.c \
+	t/editions/utf8-proto2.pb-c.c \
+	t/editions/enums.pb-c.c \
+	t/editions/enums-proto2.pb-c.c
+t_editions_editions_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/editions/editions.pb-c.c t/editions/editions.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/editions.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/editions.proto
+t/editions/editions-implicit.pb-c.c t/editions/editions-implicit.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/editions-implicit.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/editions-implicit.proto
+t/editions/utf8-proto3.pb-c.c t/editions/utf8-proto3.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/utf8-proto3.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/utf8-proto3.proto
+t/editions/utf8-proto2.pb-c.c t/editions/utf8-proto2.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/utf8-proto2.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/utf8-proto2.proto
+t/editions/enums.pb-c.c t/editions/enums.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/enums.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/enums.proto
+t/editions/enums-proto2.pb-c.c t/editions/enums-proto2.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/editions/enums-proto2.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/editions/enums-proto2.proto
+BUILT_SOURCES += \
+	t/editions/editions.pb-c.c t/editions/editions.pb-c.h \
+	t/editions/editions-implicit.pb-c.c t/editions/editions-implicit.pb-c.h \
+	t/editions/utf8-proto3.pb-c.c t/editions/utf8-proto3.pb-c.h \
+	t/editions/utf8-proto2.pb-c.c t/editions/utf8-proto2.pb-c.h \
+	t/editions/enums.pb-c.c t/editions/enums.pb-c.h \
+	t/editions/enums-proto2.pb-c.c t/editions/enums-proto2.pb-c.h
+endif
+EXTRA_DIST += \
+	t/editions/editions.proto \
+	t/editions/editions-implicit.proto \
+	t/editions/utf8-proto3.proto \
+	t/editions/utf8-proto2.proto \
+	t/editions/enums.proto \
+	t/editions/enums-proto2.proto
 
 CLEANFILES += $(BUILT_SOURCES)
 

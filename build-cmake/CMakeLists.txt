@@ -84,7 +84,9 @@ endif()
 get_filename_component(MAIN_DIR ${CMAKE_CURRENT_SOURCE_DIR} PATH)
 set(TEST_DIR ${MAIN_DIR}/t)
 
-add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c)
+add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json.c
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json-write.c)
 set_target_properties(protobuf-c PROPERTIES COMPILE_PDB_NAME protobuf-c)
 # Both <protobuf-c/protobuf-c.h> and "protobuf-c.h" are used
 target_include_directories(
@@ -271,6 +273,90 @@ if(BUILD_PROTOC)
                                ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(test-streaming protobuf-c)
 
+    # Edition 2023 .proto files need protoc >= 27.
+    if(NOT Protobuf_VERSION VERSION_LESS 27)
+      set(TEST_EDITIONS TRUE)
+      generate_test_sources(${TEST_DIR}/editions/editions.proto
+                            t/editions/editions.pb-c.c
+                            t/editions/editions.pb-c.h)
+      generate_test_sources(${TEST_DIR}/editions/editions-implicit.proto
+                            t/editions/editions-implicit.pb-c.c
+                            t/editions/editions-implicit.pb-c.h)
+      generate_test_sources(${TEST_DIR}/editions/utf8-proto3.proto
+                            t/editions/utf8-proto3.pb-c.c
+                            t/editions/utf8-proto3.pb-c.h)
+      generate_test_sources(${TEST_DIR}/editions/utf8-proto2.proto
+                            t/editions/utf8-proto2.pb-c.c
+                            t/editions/utf8-proto2.pb-c.h)
+      generate_test_sources(${TEST_DIR}/editions/enums.proto
+                            t/editions/enums.pb-c.c
+                            t/editions/enums.pb-c.h)
+      generate_test_sources(${TEST_DIR}/editions/enums-proto2.proto
+                            t/editions/enums-proto2.pb-c.c
+                            t/editions/enums-proto2.pb-c.h)
+      add_executable(
+        test-editions ${TEST_DIR}/editions/editions.c
+                      t/editions/editions.pb-c.c t/editions/editions.pb-c.h
+                      t/editions/editions-implicit.pb-c.c
+                      t/editions/editions-implicit.pb-c.h
+                      t/editions/utf8-proto3.pb-c.c
+                      t/editions/utf8-proto3.pb-c.h
+                      t/editions/utf8-proto2.pb-c.c
+                      t/editions/utf8-proto2.pb-c.h
+                      t/editions/enums.pb-c.c
+                      t/editions/enums.pb-c.h
+                      t/editions/enums-proto2.pb-c.c
+                      t/editions/enums-proto2.pb-c.h)
+      target_include_directories(test-editions PRIVATE ${MAIN_DIR}
+                                 ${CMAKE_CURRENT_BINARY_DIR})
+      target_link_libraries(test-editions protobuf-c)
+    endif()
+
+    generate_test_sources(${TEST_DIR}/json/json.proto t/json/json.pb-c.c
+                          t/json/json.pb-c.h)
+    generate_test_sources(${TEST_DIR}/json/json-proto2.proto
+                          t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h)
+    add_executable(test-json ${TEST_DIR}/json/json.c t/json/json.pb-c.c
+                             t/json/json.pb-c.h t/json/json-proto2.pb-c.c
+                             t/json/json-proto2.pb-c.h)
+    target_include_directories(test-json PRIVATE ${MAIN_DIR}
+                               ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(test-json protobuf-c)
+
+    # The well-known type tests need the .proto files that come with protoc.
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/conftest-wkt.proto
+         "syntax = \"proto3\";\nimport \"google/protobuf/timestamp.proto\";\nmessage ConftestWkt { google.protobuf.Timestamp t = 1; }\n")
+    if(TARGET protobuf::protoc)
+      get_target_property(WKT_PROTOC protobuf::protoc LOCATION)
+    else()
+      set(WKT_PROTOC ${PROTOBUF_PROTOC_EXECUTABLE})
+    endif()
+    execute_process(
+      COMMAND ${WKT_PROTOC}
+              --descriptor_set_out=${CMAKE_CURRENT_BINARY_DIR}/conftest-wkt.desc
+              -I${CMAKE_CURRENT_BINARY_DIR} conftest-wkt.proto
+      RESULT_VARIABLE WKT_PROTOC_RESULT OUTPUT_QUIET ERROR_QUIET)
+    if(WKT_PROTOC_RESULT EQUAL 0)
+      set(TEST_JSON_WKT TRUE)
+      set(WKT_NAMES any duration empty field_mask struct timestamp wrappers)
+      set(WKT_SOURCES)
+      foreach(wkt ${WKT_NAMES})
+        generate_test_sources(google/protobuf/${wkt}.proto
+                              google/protobuf/${wkt}.pb-c.c
+                              google/protobuf/${wkt}.pb-c.h)
+        list(APPEND WKT_SOURCES google/protobuf/${wkt}.pb-c.c
+                                google/protobuf/${wkt}.pb-c.h)
+      endforeach()
+      generate_test_sources(${TEST_DIR}/json/json-wkt.proto
+                            t/json/json-wkt.pb-c.c t/json/json-wkt.pb-c.h)
+      add_executable(test-json-wkt ${TEST_DIR}/json/json-wkt.c
+                     t/json/json-wkt.pb-c.c t/json/json-wkt.pb-c.h
+                     t/json/json.pb-c.c t/json/json.pb-c.h ${WKT_SOURCES})
+      target_include_directories(test-json-wkt PRIVATE ${MAIN_DIR}
+                                 ${CMAKE_CURRENT_BINARY_DIR})
+      target_link_libraries(test-json-wkt protobuf-c)
+    endif()
+
     add_executable(test-version ${TEST_DIR}/version/version.c)
     target_link_libraries(test-version protobuf-c)
 
@@ -304,6 +390,7 @@ install(
   RUNTIME DESTINATION bin)
 
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h
+              ${MAIN_DIR}/protobuf-c/protobuf-c-json.h
               ${MAIN_DIR}/protobuf-c/protobuf-c.proto
         DESTINATION include/protobuf-c)
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h DESTINATION include)
@@ -355,12 +442,23 @@ if(BUILD_TESTS)
   add_test(test-issue220 test-issue220)
   add_test(test-issue251 test-issue251)
   add_test(test-streaming test-streaming)
+  if(TEST_EDITIONS)
+    add_test(test-editions test-editions)
+  endif()
+  add_test(test-json test-json)
+  if(TEST_JSON_WKT)
+    add_test(test-json-wkt test-json-wkt)
+  endif()
   add_test(test-version test-version)
 
+  if(TEST_EDITIONS)
+    set(TEST_EDITIONS_NAME test-editions)
+  endif()
   if(WIN32)
     set_tests_properties(
+      ${TEST_EDITIONS_NAME}
       test-generated-code test-generated-code2 test-generated-code3
-      test-issue220 test-issue251 test-streaming test-version
+      test-issue220 test-issue251 test-json test-streaming test-version
       PROPERTIES
         ENVIRONMENT
         "PATH=${WINDOWS_PATH_VARIABLE}\\;$<TARGET_FILE_DIR:protoc-gen-c>")
