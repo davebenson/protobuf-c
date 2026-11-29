@@ -271,6 +271,22 @@ if(BUILD_PROTOC)
                                ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(test-streaming protobuf-c)
 
+    generate_test_sources(${TEST_DIR}/binary-data/binary-data.proto
+                          t/binary-data/binary-data.pb-c.c
+                          t/binary-data/binary-data.pb-c.h)
+    generate_test_sources(${TEST_DIR}/binary-data/binary-data-proto2.proto
+                          t/binary-data/binary-data-proto2.pb-c.c
+                          t/binary-data/binary-data-proto2.pb-c.h)
+    add_executable(
+      test-binary-data ${TEST_DIR}/binary-data/binary-data.c
+                       t/binary-data/binary-data.pb-c.c
+                       t/binary-data/binary-data.pb-c.h
+                       t/binary-data/binary-data-proto2.pb-c.c
+                       t/binary-data/binary-data-proto2.pb-c.h)
+    target_include_directories(test-binary-data PRIVATE ${MAIN_DIR}
+                               ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(test-binary-data protobuf-c)
+
     # Edition 2023 .proto files need protoc >= 27.
     if(NOT Protobuf_VERSION VERSION_LESS 27)
       set(TEST_EDITIONS TRUE)
@@ -410,6 +426,7 @@ if(BUILD_TESTS)
   add_test(test-issue220 test-issue220)
   add_test(test-issue251 test-issue251)
   add_test(test-streaming test-streaming)
+  add_test(test-binary-data test-binary-data)
   if(TEST_EDITIONS)
     add_test(test-editions test-editions)
   endif()
@@ -423,8 +440,8 @@ if(BUILD_TESTS)
     set_tests_properties(
       ${TEST_EDITIONS_NAME}
       test-generated-code test-generated-code2 test-generated-code3
-      test-issue220 test-issue251 test-streaming test-version
-      test-issue220 test-issue251 test-manifest test-version
+      test-issue220 test-issue251 test-streaming test-manifest test-binary-data
+      test-version
       PROPERTIES
         ENVIRONMENT
         "PATH=${WINDOWS_PATH_VARIABLE}\\;$<TARGET_FILE_DIR:protoc-gen-c>")
