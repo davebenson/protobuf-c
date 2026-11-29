@@ -45,11 +45,14 @@ lib_LTLIBRARIES += \
 
 nobase_include_HEADERS += \
 	protobuf-c/protobuf-c.h \
+	protobuf-c/protobuf-c-json.h \
 	protobuf-c/protobuf-c.proto
 
 protobuf_c_libprotobuf_c_la_SOURCES = \
 	protobuf-c/protobuf-c.c \
-	protobuf-c/protobuf-c.h
+	protobuf-c/protobuf-c.h \
+	protobuf-c/protobuf-c-json.c \
+	protobuf-c/protobuf-c-json.h
 
 protobuf_c_libprotobuf_c_la_LDFLAGS = $(AM_LDFLAGS) \
 	-version-info $(LIBPROTOBUF_C_CURRENT):$(LIBPROTOBUF_C_REVISION):$(LIBPROTOBUF_C_AGE) \
@@ -378,6 +381,28 @@ EXTRA_DIST += \
 #
 #
 #
+
+# JSON reader
+check_PROGRAMS += \
+	t/json/json
+TESTS += \
+	t/json/json
+t_json_json_SOURCES = \
+	t/json/json.c \
+	t/json/json.pb-c.c \
+	t/json/json-proto2.pb-c.c
+t_json_json_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/json/json.pb-c.c t/json/json.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/json/json.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/json/json.proto
+t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/json/json-proto2.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/json/json-proto2.proto
+BUILT_SOURCES += \
+	t/json/json.pb-c.c t/json/json.pb-c.h \
+	t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h
+EXTRA_DIST += \
+	t/json/json.proto \
+	t/json/json-proto2.proto
 
 # Editions (requires a protoc that understands "edition = 2023")
 if TEST_EDITIONS

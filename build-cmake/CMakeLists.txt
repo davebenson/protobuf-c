@@ -84,7 +84,8 @@ endif()
 get_filename_component(MAIN_DIR ${CMAKE_CURRENT_SOURCE_DIR} PATH)
 set(TEST_DIR ${MAIN_DIR}/t)
 
-add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c)
+add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json.c)
 set_target_properties(protobuf-c PROPERTIES COMPILE_PDB_NAME protobuf-c)
 # Both <protobuf-c/protobuf-c.h> and "protobuf-c.h" are used
 target_include_directories(
@@ -300,6 +301,17 @@ if(BUILD_PROTOC)
       target_link_libraries(test-editions protobuf-c)
     endif()
 
+    generate_test_sources(${TEST_DIR}/json/json.proto t/json/json.pb-c.c
+                          t/json/json.pb-c.h)
+    generate_test_sources(${TEST_DIR}/json/json-proto2.proto
+                          t/json/json-proto2.pb-c.c t/json/json-proto2.pb-c.h)
+    add_executable(test-json ${TEST_DIR}/json/json.c t/json/json.pb-c.c
+                             t/json/json.pb-c.h t/json/json-proto2.pb-c.c
+                             t/json/json-proto2.pb-c.h)
+    target_include_directories(test-json PRIVATE ${MAIN_DIR}
+                               ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(test-json protobuf-c)
+
     add_executable(test-version ${TEST_DIR}/version/version.c)
     target_link_libraries(test-version protobuf-c)
 
@@ -333,6 +345,7 @@ install(
   RUNTIME DESTINATION bin)
 
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h
+              ${MAIN_DIR}/protobuf-c/protobuf-c-json.h
               ${MAIN_DIR}/protobuf-c/protobuf-c.proto
         DESTINATION include/protobuf-c)
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h DESTINATION include)
@@ -386,6 +399,7 @@ if(BUILD_TESTS)
   if(TEST_EDITIONS)
     add_test(test-editions test-editions)
   endif()
+  add_test(test-json test-json)
   add_test(test-version test-version)
 
   if(TEST_EDITIONS)
@@ -395,7 +409,7 @@ if(BUILD_TESTS)
     set_tests_properties(
       ${TEST_EDITIONS_NAME}
       test-generated-code test-generated-code2 test-generated-code3
-      test-issue220 test-issue251 test-version
+      test-issue220 test-issue251 test-json test-version
       PROPERTIES
         ENVIRONMENT
         "PATH=${WINDOWS_PATH_VARIABLE}\\;$<TARGET_FILE_DIR:protoc-gen-c>")
