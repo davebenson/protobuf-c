@@ -2445,3 +2445,10 @@ protobuf_c_json_resolve_in_list(void *list, const char *type_name)
 			return l->descriptors[i];
 	return NULL;
 }
+
+const ProtobufCMessageDescriptor *
+protobuf_c_json_resolve_in_registry(void *registry, const char *type_name)
+{
+	return registry != NULL ?
+	       protobuf_c_registry_find_message(registry, type_name) : NULL;
+}

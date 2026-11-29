@@ -1,5 +1,6 @@
 # Unreleased
 
+* New type registry, `protobuf-c/protobuf-c-registry.h`: `protobuf_c_registry_new()` makes a `ProtobufCRegistry` to which `protobuf_c_registry_add_message()`, `_add_enum()` and `_add_service()` add descriptors (the `_deep` forms also add everything a message's fields, or a service's methods, refer to), found again with `protobuf_c_registry_find_message()` and the like by qualified name. The names form a tree of `ProtobufCRegistryNamespace`, which finds by unqualified name, lists its messages, enums, services and child namespaces in name order, and iterates everything below it. A name is used once per namespace; adding the same descriptor twice is fine, another with the same name is refused, with a message from `protobuf_c_registry_error()`. The registry does not own the descriptors. `protobuf_c_json_resolve_in_registry()` resolves the type of a JSON `Any` through a registry.
 * Streaming RPC support in the service API. `ProtobufCService::invoke` now
   returns a `ProtobufCInputStream *` and accepts `PROTOBUF_C_INPUT_STREAMING`
   / `PROTOBUF_C_OUTPUT_STREAMING` OR'd into the method index. `protoc-gen-c`

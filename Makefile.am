@@ -46,6 +46,7 @@ lib_LTLIBRARIES += \
 nobase_include_HEADERS += \
 	protobuf-c/protobuf-c.h \
 	protobuf-c/protobuf-c-json.h \
+	protobuf-c/protobuf-c-registry.h \
 	protobuf-c/protobuf-c.proto
 
 protobuf_c_libprotobuf_c_la_SOURCES = \
@@ -53,6 +54,8 @@ protobuf_c_libprotobuf_c_la_SOURCES = \
 	protobuf-c/protobuf-c.h \
 	protobuf-c/protobuf-c-json.c \
 	protobuf-c/protobuf-c-json-write.c \
+	protobuf-c/protobuf-c-registry.c \
+	protobuf-c/protobuf-c-registry.h \
 	protobuf-c/protobuf-c-json-internal.h \
 	protobuf-c/protobuf-c-json.h
 
@@ -400,6 +403,33 @@ BUILT_SOURCES += \
 EXTRA_DIST += \
 	t/streaming/streaming.proto
 #
+
+# Type registry
+check_PROGRAMS += \
+	t/registry/registry
+TESTS += \
+	t/registry/registry
+t_registry_registry_SOURCES = \
+	t/registry/registry.c \
+	t/registry/registry.pb-c.c \
+	t/registry/registry-top.pb-c.c \
+	t/registry/registry-root.pb-c.c
+t_registry_registry_LDADD = \
+	protobuf-c/libprotobuf-c.la
+t/registry/registry.pb-c.c t/registry/registry.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/registry/registry.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/registry/registry.proto
+t/registry/registry-top.pb-c.c t/registry/registry-top.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/registry/registry-top.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/registry/registry-top.proto
+t/registry/registry-root.pb-c.c t/registry/registry-root.pb-c.h: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/registry/registry-root.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=$(top_builddir) $(top_srcdir)/t/registry/registry-root.proto
+BUILT_SOURCES += \
+	t/registry/registry.pb-c.c t/registry/registry.pb-c.h \
+	t/registry/registry-top.pb-c.c t/registry/registry-top.pb-c.h \
+	t/registry/registry-root.pb-c.c t/registry/registry-root.pb-c.h
+EXTRA_DIST += \
+	t/registry/registry.proto \
+	t/registry/registry-top.proto \
+	t/registry/registry-root.proto
 
 # JSON reader
 check_PROGRAMS += \

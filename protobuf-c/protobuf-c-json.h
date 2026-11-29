@@ -36,6 +36,7 @@
 #include <stdint.h>
 
 #include "protobuf-c.h"
+#include "protobuf-c-registry.h"
 
 PROTOBUF_C__BEGIN_DECLS
 
@@ -151,6 +152,14 @@ o.resolve_data = (void *) &list;
 PROTOBUF_C__API
 const ProtobufCMessageDescriptor *
 protobuf_c_json_resolve_in_list(void *list, const char *type_name);
+
+/**
+ * A ProtobufCJsonResolveFn that looks the name up in a ProtobufCRegistry (see
+ * protobuf-c-registry.h), which is passed as `user_data`.
+ */
+PROTOBUF_C__API
+const ProtobufCMessageDescriptor *
+protobuf_c_json_resolve_in_registry(void *registry, const char *type_name);
 
 typedef struct ProtobufCJsonReader ProtobufCJsonReader;
 typedef struct ProtobufCJsonReaderOptions ProtobufCJsonReaderOptions;

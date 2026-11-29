@@ -38,6 +38,7 @@ t/generated-code2/test-generated-code2
 t/generated-code3/test-generated-code3
 t/json/json
 t/json/json-wkt
+t/registry/registry
 t/version/version
 *.pb-c.c
 *.pb-c.h

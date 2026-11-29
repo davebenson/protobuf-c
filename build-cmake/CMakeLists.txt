@@ -86,7 +86,8 @@ set(TEST_DIR ${MAIN_DIR}/t)
 
 add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c
                       ${MAIN_DIR}/protobuf-c/protobuf-c-json.c
-                      ${MAIN_DIR}/protobuf-c/protobuf-c-json-write.c)
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json-write.c
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-registry.c)
 set_target_properties(protobuf-c PROPERTIES COMPILE_PDB_NAME protobuf-c)
 # Both <protobuf-c/protobuf-c.h> and "protobuf-c.h" are used
 target_include_directories(
@@ -357,6 +358,22 @@ if(BUILD_PROTOC)
       target_link_libraries(test-json-wkt protobuf-c)
     endif()
 
+    generate_test_sources(${TEST_DIR}/registry/registry.proto
+                          t/registry/registry.pb-c.c t/registry/registry.pb-c.h)
+    generate_test_sources(${TEST_DIR}/registry/registry-top.proto
+                          t/registry/registry-top.pb-c.c
+                          t/registry/registry-top.pb-c.h)
+    generate_test_sources(${TEST_DIR}/registry/registry-root.proto
+                          t/registry/registry-root.pb-c.c
+                          t/registry/registry-root.pb-c.h)
+    add_executable(test-registry ${TEST_DIR}/registry/registry.c
+                   t/registry/registry.pb-c.c t/registry/registry.pb-c.h
+                   t/registry/registry-top.pb-c.c t/registry/registry-top.pb-c.h
+                   t/registry/registry-root.pb-c.c t/registry/registry-root.pb-c.h)
+    target_include_directories(test-registry PRIVATE ${MAIN_DIR}
+                               ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(test-registry protobuf-c)
+
     add_executable(test-version ${TEST_DIR}/version/version.c)
     target_link_libraries(test-version protobuf-c)
 
@@ -391,6 +408,7 @@ install(
 
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h
               ${MAIN_DIR}/protobuf-c/protobuf-c-json.h
+              ${MAIN_DIR}/protobuf-c/protobuf-c-registry.h
               ${MAIN_DIR}/protobuf-c/protobuf-c.proto
         DESTINATION include/protobuf-c)
 install(FILES ${MAIN_DIR}/protobuf-c/protobuf-c.h DESTINATION include)
@@ -446,6 +464,7 @@ if(BUILD_TESTS)
     add_test(test-editions test-editions)
   endif()
   add_test(test-json test-json)
+  add_test(test-registry test-registry)
   if(TEST_JSON_WKT)
     add_test(test-json-wkt test-json-wkt)
   endif()
@@ -458,7 +477,7 @@ if(BUILD_TESTS)
     set_tests_properties(
       ${TEST_EDITIONS_NAME}
       test-generated-code test-generated-code2 test-generated-code3
-      test-issue220 test-issue251 test-json test-streaming test-version
+      test-issue220 test-issue251 test-json test-registry test-streaming test-version
       PROPERTIES
         ENVIRONMENT
         "PATH=${WINDOWS_PATH_VARIABLE}\\;$<TARGET_FILE_DIR:protoc-gen-c>")
