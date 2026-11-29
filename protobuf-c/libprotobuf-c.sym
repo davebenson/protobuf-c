@@ -36,7 +36,6 @@ global:
         protobuf_c_json_reader_new;
         protobuf_c_json_resolve_in_list;
         protobuf_c_json_write;
-        protobuf_c_json_write_ex;
         protobuf_c_message_validate_utf8;
         protobuf_c_validate_utf8;
         protobuf_c_validate_utf8_strict;
