@@ -85,7 +85,8 @@ get_filename_component(MAIN_DIR ${CMAKE_CURRENT_SOURCE_DIR} PATH)
 set(TEST_DIR ${MAIN_DIR}/t)
 
 add_library(protobuf-c ${MAIN_DIR}/protobuf-c/protobuf-c.c
-                      ${MAIN_DIR}/protobuf-c/protobuf-c-json.c)
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json.c
+                      ${MAIN_DIR}/protobuf-c/protobuf-c-json-write.c)
 set_target_properties(protobuf-c PROPERTIES COMPILE_PDB_NAME protobuf-c)
 # Both <protobuf-c/protobuf-c.h> and "protobuf-c.h" are used
 target_include_directories(
