@@ -387,6 +387,28 @@ if(BUILD_PROTOC)
                                SRCDIR="${MAIN_DIR}")
     target_link_libraries(test-registry-parse protobuf-c)
 
+    # Manifests: one run with manifest-tag=mt for three files, which also
+    # makes mt-register.pb-c.[ch]
+    set(MANIFEST_OUTPUTS
+        t/manifest/a.pb-c.c t/manifest/a.pb-c.h
+        t/manifest/b.pb-c.c t/manifest/b.pb-c.h
+        t/manifest/sub/c.pb-c.c t/manifest/sub/c.pb-c.h
+        mt-register.pb-c.c mt-register.pb-c.h)
+    add_custom_command(
+      OUTPUT ${MANIFEST_OUTPUTS}
+      COMMAND
+        ${CMAKE_COMMAND} ARGS -E env PATH="${OS_PATH_VARIABLE}"
+        ${PROTOBUF_PROTOC_EXECUTABLE} --plugin=$<TARGET_FILE_NAME:protoc-gen-c>
+        -I${MAIN_DIR} ${TEST_DIR}/manifest/a.proto ${TEST_DIR}/manifest/b.proto
+        ${TEST_DIR}/manifest/sub/c.proto
+        --c_out=manifest-tag=mt:${CMAKE_CURRENT_BINARY_DIR}
+      DEPENDS protoc-gen-c ${TEST_DIR}/manifest/a.proto
+              ${TEST_DIR}/manifest/b.proto ${TEST_DIR}/manifest/sub/c.proto)
+    add_executable(test-manifest ${TEST_DIR}/manifest/manifest.c ${MANIFEST_OUTPUTS})
+    target_include_directories(test-manifest PRIVATE ${MAIN_DIR}
+                               ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(test-manifest protobuf-c)
+
     add_executable(test-version ${TEST_DIR}/version/version.c)
     target_link_libraries(test-version protobuf-c)
 
@@ -479,6 +501,7 @@ if(BUILD_TESTS)
   add_test(test-json test-json)
   add_test(test-registry test-registry)
   add_test(test-registry-parse test-registry-parse)
+  add_test(test-manifest test-manifest)
   if(TEST_JSON_WKT)
     add_test(test-json-wkt test-json-wkt)
   endif()
@@ -491,7 +514,7 @@ if(BUILD_TESTS)
     set_tests_properties(
       ${TEST_EDITIONS_NAME}
       test-generated-code test-generated-code2 test-generated-code3
-      test-issue220 test-issue251 test-json test-registry test-registry-parse test-streaming test-version
+      test-issue220 test-issue251 test-json test-manifest test-registry test-registry-parse test-streaming test-version
       PROPERTIES
         ENVIRONMENT
         "PATH=${WINDOWS_PATH_VARIABLE}\\;$<TARGET_FILE_DIR:protoc-gen-c>")

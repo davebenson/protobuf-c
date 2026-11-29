@@ -492,6 +492,138 @@ protobuf_c_registry_add_service_deep(ProtobufCRegistry *r,
 	return 1;
 }
 
+/* ---- manifests ---- */
+
+typedef struct {
+	const char *name;
+	Kind kind;
+	const void *item;
+} ManifestItem;
+
+static int
+cmp_manifest_item(const void *a, const void *b)
+{
+	const ManifestItem *x = a, *y = b;
+	int c = strcmp(x->name, y->name);
+
+	if (c != 0)
+		return c;
+	if (x->kind != y->kind)
+		return x->kind < y->kind ? -1 : 1;
+	return x->item < y->item ? -1 : x->item > y->item;
+}
+
+/* The list `which` (0 messages, 1 enums, 2 services) of a manifest, if its
+ * structure is big enough to have it. */
+static size_t
+manifest_list(const ProtobufCManifest *m, int which, const void *const **items)
+{
+	size_t need = which == 0 ? offsetof(ProtobufCManifest, messages) + sizeof m->messages
+		      : which == 1 ? offsetof(ProtobufCManifest, enums) + sizeof m->enums
+				   : offsetof(ProtobufCManifest, services) + sizeof m->services;
+
+	*items = NULL;
+	if (m->struct_size < need)
+		return 0;
+	switch (which) {
+	case 0: *items = (const void *const *) m->messages; return m->n_messages;
+	case 1: *items = (const void *const *) m->enums; return m->n_enums;
+	default: *items = (const void *const *) m->services; return m->n_services;
+	}
+}
+
+protobuf_c_boolean
+protobuf_c_registry_add_manifests(ProtobufCRegistry *r, size_t n_manifests,
+				  const ProtobufCManifest *const *manifests)
+{
+	size_t total = 0, m, i, n_items = 0;
+	ManifestItem *items;
+	int which;
+
+	for (m = 0; m < n_manifests; m++) {
+		if (manifests[m] == NULL) {
+			set_error(r, "a manifest is NULL");
+			return 0;
+		}
+		for (which = 0; which < 3; which++) {
+			const void *const *list;
+
+			total += manifest_list(manifests[m], which, &list);
+		}
+	}
+	if (total == 0)
+		return 1;
+	items = r_alloc(r, total * sizeof *items);
+	if (items == NULL) {
+		set_error(r, "out of memory");
+		return 0;
+	}
+	/* look at all the names before adding any */
+	for (m = 0; m < n_manifests; m++)
+		for (which = 0; which < 3; which++) {
+			const void *const *list;
+			size_t n = manifest_list(manifests[m], which, &list);
+
+			for (i = 0; i < n; i++) {
+				const char *name;
+				const char *key;
+				size_t ns_len;
+
+				if (list[i] == NULL) {
+					set_error(r, "a manifest has a NULL descriptor");
+					goto refused;
+				}
+				name = which == 0 ? ((const ProtobufCMessageDescriptor *) list[i])->name
+				       : which == 1 ? ((const ProtobufCEnumDescriptor *) list[i])->name
+						    : ((const ProtobufCServiceDescriptor *) list[i])->name;
+				if (!split_name(r, name, (Kind) which, &key, &ns_len))
+					goto refused;
+				items[n_items].name = name;
+				items[n_items].kind = (Kind) which;
+				items[n_items].item = list[i];
+				n_items++;
+			}
+		}
+	qsort(items, n_items, sizeof *items, cmp_manifest_item);
+	for (i = 0; i < n_items; i++) {
+		const void *have[3];
+		int k;
+
+		if (i > 0 && strcmp(items[i].name, items[i - 1].name) == 0 &&
+		    !(items[i].kind == items[i - 1].kind && items[i].item == items[i - 1].item)) {
+			set_error(r, "the name \"%s\" is used by two descriptors of the manifests",
+				  items[i].name);
+			goto refused;
+		}
+		/* and in the registry, where a descriptor of this very kind may be */
+		have[K_MESSAGE] = protobuf_c_registry_find_message(r, items[i].name);
+		have[K_ENUM] = protobuf_c_registry_find_enum(r, items[i].name);
+		have[K_SERVICE] = protobuf_c_registry_find_service(r, items[i].name);
+		for (k = 0; k < 3; k++)
+			if (have[k] != NULL && !(k == (int) items[i].kind && have[k] == items[i].item)) {
+				set_error(r, "the name \"%s\" is already used in the registry",
+					  items[i].name);
+				goto refused;
+			}
+	}
+	for (i = 0; i < n_items; i++)
+		if (!add_item(r, items[i].kind, items[i].name, (void *) items[i].item)) {
+			r_free(r, items);
+			return 0;		/* out of memory */
+		}
+	r_free(r, items);
+	return 1;
+refused:
+	r_free(r, items);
+	return 0;
+}
+
+protobuf_c_boolean
+protobuf_c_registry_add_manifest(ProtobufCRegistry *r, const ProtobufCManifest *m)
+{
+	return protobuf_c_registry_add_manifests(r, 1, &m);
+}
+
 const char *
 protobuf_c_registry_error(const ProtobufCRegistry *r)
 {

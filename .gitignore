@@ -45,3 +45,5 @@ t/version/version
 *.pb-c.h
 *.pb.cc
 *.pb.h
+t/manifest/manifest
+t/manifest/manifest.stamp

@@ -379,6 +379,7 @@ typedef struct ProtobufCEnumValueIndex ProtobufCEnumValueIndex;
 typedef struct ProtobufCFeatures ProtobufCFeatures;
 typedef struct ProtobufCFieldDescriptor ProtobufCFieldDescriptor;
 typedef struct ProtobufCIntRange ProtobufCIntRange;
+typedef struct ProtobufCManifest ProtobufCManifest;
 typedef struct ProtobufCMessage ProtobufCMessage;
 typedef struct ProtobufCMessageDescriptor ProtobufCMessageDescriptor;
 typedef struct ProtobufCMessageUnknownField ProtobufCMessageUnknownField;
@@ -942,6 +943,37 @@ struct ProtobufCServiceDescriptor {
 	const ProtobufCMethodDescriptor	*methods;
 	/** Sort index of methods. */
 	const unsigned			*method_indices_by_name;
+};
+
+/**
+ * The descriptors of one .proto file, as lists, for adding them to a
+ * ProtobufCRegistry in one call (protobuf_c_registry_add_manifest()).
+ *
+ * protoc-gen-c makes one for each file it compiles when it is given the
+ * generator option `manifest-tag` (`protoc --c_out=manifest-tag=acme:dir
+ * ...`): an `extern const ProtobufCManifest` named
+ * `<tag>__<escaped file name>__manifest` in the header of the file, with the
+ * file name escaped as for the other symbols that are named after a file (every
+ * character but letters and digits is `_` and two hex digits, so `a/b.proto` is
+ * `a_2fb_2eproto`). It also makes `<tag>-register.pb-c.h`, with a function
+ * `<tag>__register_all()` for all the files of the run. A tag names the source
+ * distribution, so that manifests of different libraries do not clash.
+ *
+ * The lists have every message (nested ones and the entries of maps included,
+ * each message before those nested in it, in the order of declaration), then
+ * every enum (those of the file, then those nested in each message in the
+ * order of the messages), then every service, of the file. The structure only
+ * grows at the end: read a member only if `struct_size` covers it.
+ */
+struct ProtobufCManifest {
+	/** sizeof(ProtobufCManifest) in the code that made it. */
+	size_t				struct_size;
+	size_t				n_messages;
+	const ProtobufCMessageDescriptor *const	*messages;
+	size_t				n_enums;
+	const ProtobufCEnumDescriptor *const	*enums;
+	size_t				n_services;
+	const ProtobufCServiceDescriptor *const	*services;
 };
 
 /**

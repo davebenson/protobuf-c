@@ -140,6 +140,28 @@ protobuf_c_boolean
 protobuf_c_registry_add_service_deep(ProtobufCRegistry *registry,
 				     const ProtobufCServiceDescriptor *descriptor);
 
+/**
+ * Add everything in a manifest, the descriptors of a .proto file made by
+ * protoc-gen-c (see ProtobufCManifest). Like the other adds it is idempotent,
+ * and all or nothing as far as names go: if any name is invalid or already used
+ * by another descriptor, nothing is added (and protobuf_c_registry_error()
+ * says which name). It can still stop part way if memory runs out.
+ */
+PROTOBUF_C__API
+protobuf_c_boolean
+protobuf_c_registry_add_manifest(ProtobufCRegistry *registry,
+				 const ProtobufCManifest *manifest);
+
+/**
+ * Add several manifests, as one: a name that two of them use for different
+ * descriptors is a conflict too, and nothing is added. This is what the
+ * `<tag>__register_all()` function that protoc-gen-c generates calls.
+ */
+PROTOBUF_C__API
+protobuf_c_boolean
+protobuf_c_registry_add_manifests(ProtobufCRegistry *registry, size_t n_manifests,
+				  const ProtobufCManifest *const *manifests);
+
 /** What went wrong in the last failed call that added something; "" if
  *  nothing has. Valid until the next such call. */
 PROTOBUF_C__API

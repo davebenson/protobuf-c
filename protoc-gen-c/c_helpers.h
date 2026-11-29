@@ -148,6 +148,11 @@ const char* PrimitiveTypeName(google::protobuf::FieldDescriptor::CppType type);
 const char* DeclaredTypeMethodName(google::protobuf::FieldDescriptor::Type type);
 
 // Convert a file name into a valid identifier.
+// The name of the manifest of a file compiled with the generator option
+// manifest-tag: <tag>__<file name as an identifier>__manifest.
+std::string ManifestName(const std::string& tag,
+                         const google::protobuf::FileDescriptor* file);
+
 std::string FilenameIdentifier(compat::StringView filename);
 
 // return 'required', 'optional', or 'repeated'

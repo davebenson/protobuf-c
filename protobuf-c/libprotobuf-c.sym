@@ -31,6 +31,8 @@ LIBPROTOBUF_C_2.0.0 {
 global:
         protobuf_c_input_stream_send;
         protobuf_c_registry_add_enum;
+        protobuf_c_registry_add_manifest;
+        protobuf_c_registry_add_manifests;
         protobuf_c_registry_add_message;
         protobuf_c_registry_add_message_deep;
         protobuf_c_registry_add_service;

@@ -433,6 +433,40 @@ EXTRA_DIST += \
 	t/registry/registry-top.proto \
 	t/registry/registry-root.proto
 
+# Manifests: the files below are compiled in one run with manifest-tag=mt,
+# which also makes mt-register.pb-c.[ch]
+check_PROGRAMS += \
+	t/manifest/manifest
+TESTS += \
+	t/manifest/manifest
+t_manifest_manifest_SOURCES = \
+	t/manifest/manifest.c \
+	t/manifest/a.pb-c.c \
+	t/manifest/b.pb-c.c \
+	t/manifest/sub/c.pb-c.c \
+	mt-register.pb-c.c
+t_manifest_manifest_LDADD = \
+	protobuf-c/libprotobuf-c.la
+# one run makes all of them: a stamp stands for them
+t/manifest/manifest.stamp: $(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) $(top_srcdir)/t/manifest/a.proto $(top_srcdir)/t/manifest/b.proto $(top_srcdir)/t/manifest/sub/c.proto
+	$(AM_V_GEN)@PROTOC@ --plugin=protoc-gen-c=$(top_builddir)/protoc-gen-c/protoc-gen-c$(EXEEXT) -I$(top_srcdir) --c_out=manifest-tag=mt:$(top_builddir) $(top_srcdir)/t/manifest/a.proto $(top_srcdir)/t/manifest/b.proto $(top_srcdir)/t/manifest/sub/c.proto && touch $@
+BUILT_SOURCES += \
+	t/manifest/manifest.stamp
+CLEANFILES += \
+	t/manifest/manifest.stamp \
+	t/manifest/a.pb-c.c \
+	t/manifest/a.pb-c.h \
+	t/manifest/b.pb-c.c \
+	t/manifest/b.pb-c.h \
+	t/manifest/sub/c.pb-c.c \
+	t/manifest/sub/c.pb-c.h \
+	mt-register.pb-c.c \
+	mt-register.pb-c.h
+EXTRA_DIST += \
+	t/manifest/a.proto \
+	t/manifest/b.proto \
+	t/manifest/sub/c.proto
+
 # The .proto parser of the registry
 check_PROGRAMS += \
 	t/registry/parse
