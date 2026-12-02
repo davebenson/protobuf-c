@@ -129,12 +129,12 @@ void FieldGenerator::GenerateDescriptorInitializerGeneric(google::protobuf::io::
 							  const std::string &descriptor_addr) const
 {
   std::map<std::string, std::string> variables;
-  const google::protobuf::OneofDescriptor *oneof = descriptor_->containing_oneof();
+  const google::protobuf::OneofDescriptor *oneof = descriptor_->real_containing_oneof();
   const ProtobufCFileOptions opt = descriptor_->file()->options().GetExtension(pb_c_file);
   variables["TYPE"] = type_macro;
   variables["classname"] = FullNameToC(FieldScope(descriptor_)->full_name(), FieldScope(descriptor_)->file());
   variables["name"] = FieldName(descriptor_);
-  if (opt.use_oneof_field_name())
+  if (opt.use_oneof_field_name() && oneof != NULL)
     variables["proto_name"] = std::string(oneof->name());
   else
     variables["proto_name"] = std::string(descriptor_->name());
@@ -187,12 +187,14 @@ void FieldGenerator::GenerateDescriptorInitializerGeneric(google::protobuf::io::
   if (descriptor_->options().GetExtension(pb_c_field).represented_as_binary_data())
     variables["flags"] += " | PROTOBUF_C_FIELD_FLAG_REPRESENTED_AS_BINARY_DATA";
 
-  // Only a json_name that differs from the default (the name in lowerCamelCase,
-  // which the reader derives itself) is recorded.
-  if (descriptor_->json_name() != DefaultJsonName(descriptor_->name()))
-    variables["json_name"] = "\"" + CEscape(descriptor_->json_name()) + "\"";
-  else
+  // Always recorded (the lookup of a field by its JSON name needs it), unless
+  // the code is optimized for size, which has no names at all.
+  if (descriptor_->file()->options().has_optimize_for() &&
+      descriptor_->file()->options().optimize_for() ==
+      google::protobuf::FileOptions_OptimizeMode_CODE_SIZE)
     variables["json_name"] = "NULL";
+  else
+    variables["json_name"] = "\"" + CEscape(descriptor_->json_name()) + "\"";
 
   // Eliminate codesmell "or with 0"
   if (variables["flags"].find("0 | ") == 0) {
