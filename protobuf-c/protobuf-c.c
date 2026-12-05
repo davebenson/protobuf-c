@@ -49,6 +49,7 @@
 #include <string.h>	/* for strcmp, strlen, memcpy, memmove, memset */
 
 #include "protobuf-c.h"
+#include "protobuf-c-streams.h"
 
 #define TRUE				1
 #define FALSE				0
@@ -4049,45 +4050,47 @@ protobuf_c_message_check(const ProtobufCMessage *message)
 
 /* === services === */
 
-typedef void (*GenericHandler) (void *service,
-				const ProtobufCMessage *input,
-				ProtobufCClosure closure,
-				void *closure_data);
-protobuf_c_boolean
-protobuf_c_input_stream_send(ProtobufCInputStream *stream,
-			     const ProtobufCMessage *message)
-{
-	if (message != NULL && message->descriptor != stream->input_descriptor)
-		return 0;
-	return stream->send(stream, message);
-}
+/* A generated service's virtual methods, as stored; and their real shapes. */
+typedef void (*GenericHandler)(void);
+typedef void (*UnaryHandler)(void *service, const ProtobufCMessage *input,
+			     ProtobufCClosure closure, void *closure_data);
+typedef void (*ServerStreamingHandler)(void *service,
+				       const ProtobufCMessage *input,
+				       ProtobufCPushStream *responses);
+typedef void (*ClientStreamingHandler)(void *service,
+				       ProtobufCPushStream *requests,
+				       ProtobufCClosure closure,
+				       void *closure_data);
+typedef void (*BidiHandler)(void *service, ProtobufCPushStream *requests,
+			    ProtobufCPushStream *responses);
 
-typedef ProtobufCInputStream *(*GenericStreamHandler) (void *service,
-				const ProtobufCMessage *input,
-				ProtobufCClosure closure,
-				void *closure_data);
-ProtobufCInputStream *
+void
 protobuf_c_service_invoke_internal(ProtobufCService *service,
-				   unsigned method_index_and_flags,
-				   const ProtobufCMessage *input,
-				   ProtobufCClosure closure,
-				   void *closure_data)
+				   const ProtobufCInvokeData *data)
 {
-	unsigned method_index = method_index_and_flags & ~PROTOBUF_C_STREAMING_MASK;
-	unsigned flags = method_index_and_flags & PROTOBUF_C_STREAMING_MASK;
+	const ProtobufCMethodDescriptor *method;
 	GenericHandler *handlers;
 	GenericHandler handler;
+	protobuf_c_boolean in, out;
 
 	/*
 	 * Verify that method_index is within range. If this fails, you are
 	 * likely invoking a newly added method on an old service. (Although
 	 * other memory corruption bugs can cause this assertion too.)
 	 */
-	assert(method_index < service->descriptor->n_methods);
+	assert(data->method_index < service->descriptor->n_methods);
+	method = &service->descriptor->methods[data->method_index];
+	in = (method->flags & PROTOBUF_C_METHOD_INPUT_STREAMING) != 0;
+	out = (method->flags & PROTOBUF_C_METHOD_OUTPUT_STREAMING) != 0;
 
-	/* The caller's streaming flags must agree with the descriptor. */
-	assert(flags == (service->descriptor->methods[method_index].flags &
-			 PROTOBUF_C_STREAMING_MASK));
+	/* the arguments must suit the kind of method */
+	assert(in ? data->requests != NULL &&
+		    data->requests->descriptor == method->input
+		  : data->input != NULL &&
+		    data->input->descriptor == method->input);
+	assert(out ? data->responses != NULL &&
+		     data->responses->descriptor == method->output
+		   : data->closure != NULL);
 
 	/*
 	 * Get the array of virtual methods (which are enumerated by the
@@ -4099,22 +4102,28 @@ protobuf_c_service_invoke_internal(ProtobufCService *service,
 	 * Get our method and invoke it.
 	 * \todo Seems like handler == NULL is a situation that needs handling.
 	 */
-	handler = handlers[method_index];
-	if (flags & PROTOBUF_C_INPUT_STREAMING) {
-		ProtobufCInputStream *stream;
+	handler = handlers[data->method_index];
+	if (in && out)
+		((BidiHandler) handler)(service, data->requests,
+					data->responses);
+	else if (in)
+		((ClientStreamingHandler) handler)(service, data->requests,
+						   data->closure,
+						   data->closure_data);
+	else if (out)
+		((ServerStreamingHandler) handler)(service, data->input,
+						   data->responses);
+	else
+		((UnaryHandler) handler)(service, data->input, data->closure,
+					 data->closure_data);
 
-		/* Generated handlers of input-streaming methods return a stream. */
-		stream = ((GenericStreamHandler) handler)(service, input,
-							  closure,
-							  closure_data);
-		/* The stream must accept this method's request type. */
-		assert(stream == NULL ||
-		       stream->input_descriptor ==
-		       service->descriptor->methods[method_index].input);
-		return stream;
-	}
-	(*handler)(service, input, closure, closure_data);
-	return NULL;
+	/*
+	 * The method must have filled in its part of the requests. (The
+	 * responses may be finished, and gone, by now.)
+	 */
+	assert(!in || (data->requests->message != NULL &&
+		       data->requests->end != NULL &&
+		       data->requests->error != NULL));
 }
 
 void

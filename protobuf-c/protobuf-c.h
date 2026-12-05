@@ -399,14 +399,48 @@ typedef struct ProtobufCMessageDescriptor ProtobufCMessageDescriptor;
 typedef struct ProtobufCMessageDescriptorAux ProtobufCMessageDescriptorAux;
 typedef struct ProtobufCMessageUnknownField ProtobufCMessageUnknownField;
 typedef struct ProtobufCMethodDescriptor ProtobufCMethodDescriptor;
+typedef struct ProtobufCPullStream ProtobufCPullStream;	/* opaque here */
 typedef struct ProtobufCService ProtobufCService;
 typedef struct ProtobufCServiceDescriptor ProtobufCServiceDescriptor;
-typedef struct ProtobufCInputStream ProtobufCInputStream;
+typedef struct ProtobufCPushStream ProtobufCPushStream;	/* opaque here */
 
 /** Boolean type. */
 typedef int protobuf_c_boolean;
 
-typedef void (*ProtobufCClosure)(const ProtobufCMessage *, void *closure_data);
+/** Error codes: the same numbers as gRPC's status codes. */
+typedef enum {
+	PROTOBUF_C_ERROR_OK = 0,	/**< never in a ProtobufCError */
+	PROTOBUF_C_ERROR_CANCELLED = 1,
+	PROTOBUF_C_ERROR_UNKNOWN = 2,
+	PROTOBUF_C_ERROR_INVALID_ARGUMENT = 3,
+	PROTOBUF_C_ERROR_DEADLINE_EXCEEDED = 4,
+	PROTOBUF_C_ERROR_NOT_FOUND = 5,
+	PROTOBUF_C_ERROR_ALREADY_EXISTS = 6,
+	PROTOBUF_C_ERROR_PERMISSION_DENIED = 7,
+	PROTOBUF_C_ERROR_RESOURCE_EXHAUSTED = 8,
+	PROTOBUF_C_ERROR_FAILED_PRECONDITION = 9,
+	PROTOBUF_C_ERROR_ABORTED = 10,
+	PROTOBUF_C_ERROR_OUT_OF_RANGE = 11,
+	PROTOBUF_C_ERROR_UNIMPLEMENTED = 12,
+	PROTOBUF_C_ERROR_INTERNAL = 13,
+	PROTOBUF_C_ERROR_UNAVAILABLE = 14,
+	PROTOBUF_C_ERROR_DATA_LOSS = 15,
+	PROTOBUF_C_ERROR_UNAUTHENTICATED = 16
+} ProtobufCErrorCode;
+
+/** Why something failed. Valid only during the call it is passed to. */
+typedef struct {
+	ProtobufCErrorCode code;
+	const char *message;		/**< may be NULL */
+} ProtobufCError;
+
+/**
+ * The outcome of a call with one response: exactly one of `response` and
+ * `error` is non-NULL. Called exactly once.
+ */
+typedef void (*ProtobufCClosure)(const ProtobufCMessage *response,
+				 const ProtobufCError *error,
+				 void *closure_data);
 typedef void (*ProtobufCMessageInit)(ProtobufCMessage *);
 typedef void (*ProtobufCServiceDestroy)(ProtobufCService *);
 
@@ -886,80 +920,55 @@ struct ProtobufCMethodDescriptor {
 	unsigned				flags;
 };
 
-/**
- * Flag for OR-ing into the method index passed to `ProtobufCService::invoke`:
- * the client sends a stream of requests.
- */
-#define PROTOBUF_C_INPUT_STREAMING	(1u << 30)
-/**
- * Flag for OR-ing into the method index passed to `ProtobufCService::invoke`:
- * the server sends a stream of responses. The closure is then invoked once per
- * response, followed by a final invocation with a NULL message to mark the end
- * of the stream.
- */
-#define PROTOBUF_C_OUTPUT_STREAMING	(1u << 31)
-/**
- * Flags for `ProtobufCMethodDescriptor::flags`. These have the same values as
- * the corresponding `invoke` flags above.
- */
-#define PROTOBUF_C_METHOD_INPUT_STREAMING	PROTOBUF_C_INPUT_STREAMING
-#define PROTOBUF_C_METHOD_OUTPUT_STREAMING	PROTOBUF_C_OUTPUT_STREAMING
-/** Mask of all streaming flags. */
-#define PROTOBUF_C_STREAMING_MASK \
-	(PROTOBUF_C_INPUT_STREAMING | PROTOBUF_C_OUTPUT_STREAMING)
+/** Bits of `ProtobufCMethodDescriptor::flags`: the client sends a stream. */
+#define PROTOBUF_C_METHOD_INPUT_STREAMING	(1u << 0)
+/** The server sends a stream. */
+#define PROTOBUF_C_METHOD_OUTPUT_STREAMING	(1u << 1)
 
 /**
- * The request side of a client-streaming call: a sink for request messages.
- * Implementations (such as grpc2) embed this as the first member of a larger
- * structure. Like the closure of an output stream, it has a single entry
- * point: `send` is called once per request, and a final time with a NULL
- * message to say that the stream is done.
+ * The arguments of ProtobufCService::invoke(). Which are used depends on the
+ * kind of method, as its descriptor says; the others are NULL:
+ *
+ *     kind              input  requests  responses  closure
+ *     unary             yes    -         -          yes
+ *     server streaming  yes    -         yes        -
+ *     client streaming  -      yes       -          yes
+ *     bidirectional     -      yes       yes        -
+ *
+ * The caller allocates the streams, and fills in the writer's part of
+ * `requests` and the reader's part of `responses`.
+ *
+ * The struct is the caller's, valid only during invoke(). Members may be added
+ * at the end: read one only if `struct_size` covers it.
  */
-struct ProtobufCInputStream {
-	/**
-	 * Send the next request. The message is serialized (or copied) before
-	 * this returns. Returns false on failure.
-	 *
-	 * A NULL message ends the stream: no more requests will be sent, and
-	 * the stream object is released, so it must not be used afterwards.
-	 * Every stream must therefore be ended exactly once. (A stream that
-	 * is ended while its call is still running half-closes the call; one
-	 * whose connection has gone away just frees itself.)
-	 */
-	protobuf_c_boolean (*send)(ProtobufCInputStream *stream,
-				   const ProtobufCMessage *message);
-
-	/**
-	 * Descriptor of the request message type this stream accepts. Set by
-	 * the implementation; used to check messages passed to
-	 * protobuf_c_input_stream_send().
-	 */
-	const ProtobufCMessageDescriptor *input_descriptor;
-};
+typedef struct {
+	size_t struct_size;		/**< sizeof(ProtobufCInvokeData) */
+	unsigned method_index;
+	const ProtobufCMessage *input;
+	ProtobufCPushStream *requests;
+	ProtobufCPushStream *responses;
+	ProtobufCClosure closure;
+	void *closure_data;
+} ProtobufCInvokeData;
 
 /**
- * Service.
+ * An instance of a service.
  */
 struct ProtobufCService {
 	/** Service descriptor. */
 	const ProtobufCServiceDescriptor *descriptor;
 	/**
-	 * Function to invoke the service. `method_index` may be OR'd with
-	 * `PROTOBUF_C_INPUT_STREAMING` and/or `PROTOBUF_C_OUTPUT_STREAMING`
-	 * (which must match the method's descriptor flags).
+	 * Call a method; see ProtobufCInvokeData for what is passed.
 	 *
-	 * If INPUT_STREAMING is given, returns the stream on which further
-	 * requests are sent; `input` may be NULL, otherwise it is the first
-	 * message of the stream. Otherwise returns NULL.
+	 * The outcome always arrives exactly once: through `closure`, or by the
+	 * end() or error() of `responses`, possibly before invoke() returns.
 	 *
-	 * If OUTPUT_STREAMING is given, the closure may be invoked many times
-	 * and is invoked with a NULL message at the end of the stream.
+	 * When invoke() returns, the reader's part of `requests` is filled in.
+	 * The caller must then finish that stream, even if the outcome has
+	 * already arrived; an error on it cancels the call.
 	 */
-	ProtobufCInputStream *(*invoke)(ProtobufCService *service,
-					unsigned method_index,
-					const ProtobufCMessage *input,
-					ProtobufCClosure closure,
-					void *closure_data);
+	void (*invoke)(ProtobufCService *service,
+		       const ProtobufCInvokeData *data);
 	/** Function to destroy the service. */
 	void (*destroy)(ProtobufCService *service);
 };
@@ -1403,26 +1412,10 @@ protobuf_c_service_generated_init(
 	const ProtobufCServiceDescriptor *descriptor,
 	ProtobufCServiceDestroy destroy);
 
-/**
- * Send the next request on an input stream. Returns false on failure,
- * including when `message` is not of the stream's `input_descriptor` type.
- * Passing NULL ends the stream and releases it (see ProtobufCInputStream).
- *
- * The generated `<message>__input_stream__send()` functions are typed wrappers.
- */
 PROTOBUF_C__API
-protobuf_c_boolean
-protobuf_c_input_stream_send(ProtobufCInputStream *stream,
-			     const ProtobufCMessage *message);
-
-PROTOBUF_C__API
-ProtobufCInputStream *
-protobuf_c_service_invoke_internal(
-	ProtobufCService *service,
-	unsigned method_index,
-	const ProtobufCMessage *input,
-	ProtobufCClosure closure,
-	void *closure_data);
+void
+protobuf_c_service_invoke_internal(ProtobufCService *service,
+				   const ProtobufCInvokeData *data);
 
 /**@}*/
 
